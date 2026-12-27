@@ -1,6 +1,6 @@
 """Give every test response a hallucination score (higher = more likely hallucinated) from each scorer.
 
-    python score.py baselines | hhem | lettuce   [--limit N]
+    python score.py baselines | hhem | lettuce
 """
 import argparse
 import json
@@ -13,6 +13,9 @@ import data
 
 RESULTS = Path(__file__).parent / "results"
 THREADS = 5
+# Sources per task for the two neural detectors, set from a 30-answer timing pilot so that each
+# detector stays under 90 minutes on a laptop CPU. The full test split has 150 per task.
+TRUE_SOURCES, SWAPPED_SOURCES = 40, 20
 HHEM = ("vectara/hallucination_evaluation_model", "de9a5e6ba9ba49531a022dba17e35ffeb2a6fad8")
 FLAN = ("google/flan-t5-base", "7bcac572ce56db69c1ea7c8af255c5d7c9672fc2")
 LETTUCE = ("KRLabsOrg/lettucedect-base-modernbert-en-v1", "bbd77832f52f9bd87546a3924c032467921f5c34")
@@ -140,20 +143,22 @@ def load_lettuce():
     return encode, risk
 
 
-def score_model(name, limit):
+def score_model(name):
     """Score one answer at a time and append to a file, so an interrupted run carries on where it stopped."""
     import torch
     torch.set_num_threads(THREADS)
 
     test = data.load("test")
-    jobs = [(name, r) for r in test] + [(f"{name}_swapped", r) for r in data.swap_sources(test)]
+    true_ids, swapped_ids = data.sample_sources(test, TRUE_SOURCES), data.sample_sources(test, SWAPPED_SOURCES)
+    jobs = [(name, r) for r in test if r["source_id"] in true_ids]
+    jobs += [(f"{name}_swapped", r) for r in data.swap_sources(test) if r["source_id"] in swapped_ids]
     path = RESULTS / f"scores_{name}.jsonl"
     done = set()
     if path.exists():
         done = {(d["scorer"], d["id"]) for d in map(json.loads, open(path))}
     jobs = [j for j in jobs if (j[0], j[1]["id"]) not in done]
-    if limit:
-        jobs = jobs[::max(1, len(jobs) // limit)][:limit]
+    if not jobs:
+        return
     encode, risk = {"hhem": load_hhem, "lettuce": load_lettuce}[name]()
     start = time.time()
     with torch.inference_mode(), open(path, "a", newline="\n") as f:
@@ -171,11 +176,10 @@ def score_model(name, limit):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("scorer", choices=["baselines", "hhem", "lettuce"])
-    parser.add_argument("--limit", type=int, default=0)
     args = parser.parse_args()
     RESULTS.mkdir(exist_ok=True)
     data.download()
     if args.scorer == "baselines":
         score_baselines()
     else:
-        score_model(args.scorer, args.limit)
+        score_model(args.scorer)

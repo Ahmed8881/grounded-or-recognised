@@ -1,6 +1,7 @@
 """Download RAGTruth at a pinned commit and load it. Nothing from the dataset is stored in this repo."""
 import hashlib
 import json
+import random
 import urllib.request
 from pathlib import Path
 
@@ -76,3 +77,16 @@ def swap_sources(rows):
         source, prompt = evidence[donor[r["source_id"]]]
         swapped.append({**r, "source": source, "prompt": prompt, "donor_id": donor[r["source_id"]]})
     return swapped
+
+
+def sample_sources(rows, per_task):
+    """A fixed random sample of sources per task. A smaller sample is always part of a larger one."""
+    by_task = {}
+    for r in rows:
+        by_task.setdefault(r["task"], set()).add(r["source_id"])
+    chosen = []
+    for task in sorted(by_task):
+        ids = sorted(by_task[task])
+        random.Random(0).shuffle(ids)
+        chosen.extend(ids[:per_task])
+    return set(chosen)

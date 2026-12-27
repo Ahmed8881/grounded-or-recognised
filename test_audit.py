@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from data import swap_sources
+from data import sample_sources, swap_sources
 from metrics import bootstrap_rows, macro_auroc, pooled_auroc, same_cell_pair_share, within_auroc
 from score import lcs_length, lookup_table, rouge_risk
 
@@ -55,6 +55,13 @@ def test_swapped_evidence_is_never_the_original_and_stays_in_the_task():
         assert after["source"][0] == before["task"]
         assert after["prompt"] == "p" + after["source"] == "p" + after["donor_id"]
         assert after["response"] == before["response"]
+
+
+def test_source_samples_are_nested_and_balanced():
+    rows = [{"source_id": f"{t}{i}", "task": t} for t in "ab" for i in range(30)]
+    small, large = sample_sources(rows, 5), sample_sources(rows, 12)
+    assert small < large
+    assert sum(s[0] == "a" for s in large) == sum(s[0] == "b" for s in large) == 12
 
 
 def test_lookup_table_is_the_training_rate():
