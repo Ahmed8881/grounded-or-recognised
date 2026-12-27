@@ -1,0 +1,6 @@
+{
+ "train_responses": 15090,
+ "test_responses": 2700,
+ "length_sign": 1,
+ "generator_guess_accuracy": 0.7022222222222222
+}
