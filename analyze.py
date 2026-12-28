@@ -5,6 +5,7 @@ from pathlib import Path
 
 import numpy as np
 
+from data import sample_sources
 from metrics import bootstrap_rows, interval, macro_auroc, pooled_auroc, same_cell_pair_share, within_auroc
 
 RESULTS = Path(__file__).parent / "results"
@@ -16,6 +17,7 @@ NAMES = {
     "rouge": "ROUGE-L",
     "hhem": "HHEM-2.1-open",
     "lettuce": "LettuceDetect-base",
+    "lettuce_spans": "LettuceDetect-base, spans only",
 }
 BLIND = ("lookup", "length", "tfidf")
 READERS = ("rouge", "hhem", "lettuce")
@@ -108,8 +110,12 @@ def markdown(result):
         return lines
 
     sample, full, swap = result["sample"], result["full"], result["swap"]
+    first, second, spans = result["first_half"], result["second_half"], result["lettuce_spans"]
     lines = [f"**All six scorers, on a sample** ({size(sample)})", "", *main_table(sample), "",
              f"**Cheap scorers, on the full test split** ({size(full)})", "", *main_table(full), "",
+             f"**First 30 sources per task** ({size(first)})", "", *main_table(first), "",
+             f"**The 30 added later** ({size(second)})", "", *main_table(second), "",
+             f"**LettuceDetect with token scores below 0.5 set to 0** ({size(spans)})", "", *main_table(spans), "",
              f"**Right source against wrong source** ({size(swap)})", "",
              "| Scorer | Pooled, right | Pooled, wrong | Within, right | Within, wrong |", "|---|---|---|---|---|"]
     for k in READERS:
@@ -151,8 +157,16 @@ def main():
     rows = load_scores()
     sample = [r for r in rows if "hhem" in r and "lettuce" in r]
     swap = [r for r in rows if "hhem_swapped" in r and "lettuce_swapped" in r]
+    # The same detector if it only reports tokens above its 0.5 threshold: no such token means risk 0.
+    for r in sample:
+        r["lettuce_spans"] = r["lettuce"] if r["lettuce"] >= 0.5 else 0.0
+    first = sample_sources(rows, 30)
     result = {
         "sample": audit(sample, [*BLIND, *READERS]),
+        # The first 30 sources per task were analysed before the other 30 were added.
+        "first_half": audit([r for r in sample if r["source_id"] in first], [*BLIND, *READERS]),
+        "second_half": audit([r for r in sample if r["source_id"] not in first], [*BLIND, *READERS]),
+        "lettuce_spans": audit(sample, ["lookup", "tfidf", "lettuce_spans"]),
         "full": audit(rows, [*BLIND, "rouge"]),
         "swap": audit(swap, [x for k in READERS for x in (k, f"{k}_swapped")]),
     }
