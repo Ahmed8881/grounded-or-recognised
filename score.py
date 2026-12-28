@@ -12,10 +12,10 @@ from pathlib import Path
 import data
 
 RESULTS = Path(__file__).parent / "results"
-THREADS = 5
+THREADS = 4
 # Sources per task for the two neural detectors, set from measured speed so that each
-# detector takes roughly 90 minutes or less on a laptop CPU. The full test split has 150 per task.
-TRUE_SOURCES, SWAPPED_SOURCES = 30, 20
+# detector takes at most about 90 minutes on a laptop CPU. The full test split has 150 per task.
+TRUE_SOURCES, SWAPPED_SOURCES = 60, 20
 HHEM = ("vectara/hallucination_evaluation_model", "de9a5e6ba9ba49531a022dba17e35ffeb2a6fad8")
 FLAN = ("google/flan-t5-base", "7bcac572ce56db69c1ea7c8af255c5d7c9672fc2")
 LETTUCE = ("KRLabsOrg/lettucedect-base-modernbert-en-v1", "bbd77832f52f9bd87546a3924c032467921f5c34")
