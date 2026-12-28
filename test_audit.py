@@ -1,6 +1,7 @@
 import numpy as np
 import pytest
 
+from analyze import order_changes
 from data import sample_sources, swap_sources
 from metrics import bootstrap_rows, macro_auroc, pooled_auroc, same_cell_pair_share, within_auroc
 from score import lcs_length, lookup_table, rouge_risk
@@ -73,3 +74,9 @@ def test_rouge_risk():
     assert lcs_length("abcde", "xaxcxe") == 3
     assert rouge_risk("Paris hosted games", "Paris hosted summer games") == 0
     assert rouge_risk("Berlin hosted games", "Paris hosted games") == pytest.approx(1 / 3)
+
+
+def test_order_changes_counts_pairs_that_swap_and_ignores_ties():
+    pooled = {"lookup": 0.9, "a": 0.8, "b": 0.7}
+    assert order_changes(pooled, {"lookup": 0.5, "a": 0.7, "b": 0.6}) == 2
+    assert order_changes(pooled, {"lookup": 0.7, "a": 0.7, "b": 0.6}) == 0

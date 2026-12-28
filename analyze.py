@@ -45,7 +45,8 @@ def order_changes(pooled, within):
 def audit(rows, scorers):
     """Both AUROCs for each scorer, with intervals from resampling whole sources."""
     y = np.array([r["label"] for r in rows])
-    cells = np.array([f"{r['task']}|{r['generator']}" for r in rows])
+    # Numbers instead of names, because the bootstrap compares them many times.
+    cells = np.unique([f"{r['task']}|{r['generator']}" for r in rows], return_inverse=True)[1]
     scores = {k: np.array([r[k] for r in rows], float) for k in scorers}
 
     def both(i):
@@ -69,7 +70,13 @@ def audit(rows, scorers):
         if "lookup" in scorers:
             out[k]["pooled_minus_lookup"] = pooled[k] - pooled["lookup"]
             out[k]["pooled_minus_lookup_ci"] = interval([p[k] - p["lookup"] for p, _ in draws])
+        if "tfidf" in scorers:
+            out[k]["within_minus_tfidf"] = within[k] - within["tfidf"]
+            out[k]["within_minus_tfidf_ci"] = interval([w[k] - w["tfidf"] for _, w in draws])
         if f"{k}_swapped" in scorers:
+            out[k]["riskier_when_swapped"] = float(np.mean(scores[f"{k}_swapped"] > scores[k]))
+            out[k]["mean_risk_by_task_right_wrong"] = {
+                t: [float(scores[x][np.array(tasks) == t].mean()) for x in (k, f"{k}_swapped")] for t in sorted(set(tasks))}
             for view, now, resampled in (("pooled", pooled, 0), ("within", within, 1)):
                 out[k][f"{view}_loss_when_swapped"] = now[k] - now[f"{k}_swapped"]
                 out[k][f"{view}_loss_when_swapped_ci"] = interval(
